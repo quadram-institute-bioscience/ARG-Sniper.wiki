@@ -53,5 +53,38 @@ awk -v genomes_path="./genomes" 'BEGIN {OFS="\t"}
           print $0, genomes_path $1
   }' ./resistance_profile/resistant_non-resistant_genomes.tsv >./resistance_profile/res_non-res_genomes_full.tsv
 ```
+## 3. Simulate-reads
+Genomes were randomly subsampled from the genome collection. Illumina HiSeq-like reads were then simulated from the subsampled genomes using InSilicoSeq (`iss generate`) with the `HiSeq` error model.
+> ### 3.1 Subsampling of genomes
+```
+python3 ./utils/subsample_genomes.py \
+ --genomes-file ./resistance_profile/res_non-res_genomes_full.tsv \
+ --metadata-file ./resistance_profile/HumGut.tsv \
+ --output-prefix dataset-1 \
+ --random-state 42 \
+ --sample-size 10 \
+ --sequencing-depth 10 \
+ --amr-count 2
 
+## Expected output: dataset-1.txt, dataset-1_draft_genomes.fasta, dataset-1_complete_genomes.fasta
+
+## Estimate number of reads to get a coverage of 10x
+cut -f1,2 "dataset-1.txt" >"coverage-1-10x.txt"
+
+sum_value=$(awk '{sum +=$4} END {print sum}' "dataset-1.txt")
+n_reads=$(printf "%.1fM" $(echo "$sum_value / 1000000" | bc -l))
+```
+> ### 3.2 Simulation of reads
+```
+iss generate --draft dataset-1_draft_genomes.fasta \
+ --genomes dataset-1_complete_genomes.fasta \
+ --coverage_file ./coverage-1-10x.txt \
+ --output dataset-1 \
+ --seed 100 \
+ --n_reads ${n_reads}M" \
+ --model HiSeq \
+ --compress --store_mutations --cpus 8
+
+## Expected-output: dataset-1_R1.fastq.gz, dataset-1_R2.fastq.gz
+```
 
